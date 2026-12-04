@@ -4,5 +4,5 @@ window.APP_CONFIG = {
   prae: false,                                   // keine PRAE, Trainerklassen und Verwendungszwecke
   rollen: ['trainer', 'planer', 'admin'],
   fnMail: 'aydiosmio-mail', fnKalender: 'aydiosmio-kalender', fnReset: 'aydiosmio-reset-pin',
-  version: '0.1.0',
+  version: '0.1.1',
 };
