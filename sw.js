@@ -1,5 +1,5 @@
 // Service Worker: App-Dateien zwischenspeichern, Daten immer live von Supabase holen.
-const CACHE = 'aydiosmio-v0.1.2';
+const CACHE = 'aydiosmio-v0.1.3';
 const DATEIEN = ['./', 'index.html', 'styles.css', 'config.js', 'app-config.js', 'app.js', 'teonet.js', 'manifest.webmanifest', 'icons/favicon.ico', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'anleitung.html', 'changelog.html'];
 
 self.addEventListener('install', (e) => {
