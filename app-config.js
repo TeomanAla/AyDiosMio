@@ -9,5 +9,5 @@ window.APP_CONFIG = {
     ort: 'Name des Ortes, z. B. Tanzstudio, großer Saal',
     gruppe: 'Name der Gruppe, z. B. Salsa Anfänger',
   },
-  version: '0.3.1',
+  version: '0.3.2',
 };
