@@ -9,7 +9,7 @@ const APP = Object.assign({
   rollen: ['trainer', 'planer', 'admin', 'beobachter', 'abrechnung'],
   fnMail: 'wochenmail', fnKalender: 'kalender', fnReset: 'reset-pin',
   logoBild: 'icons/icon-192.png',                              // App-Icon (Anmeldeseiten)
-  version: '0.7.0',
+  version: '0.7.2',
 }, window.APP_CONFIG || {});
 // Beispieltexte in Eingabefeldern (je App in app-config.js unter platzhalter überschreibbar)
 APP.platzhalter = Object.assign({
