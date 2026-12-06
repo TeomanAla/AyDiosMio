@@ -9,7 +9,7 @@ const APP = Object.assign({
   rollen: ['trainer', 'planer', 'admin', 'beobachter', 'abrechnung'],
   fnMail: 'wochenmail', fnKalender: 'kalender', fnReset: 'reset-pin',
   logoBild: 'icons/icon-192.png',                              // App-Icon (Anmeldeseiten)
-  version: '0.7.2',
+  version: '0.8.2',
 }, window.APP_CONFIG || {});
 // Beispieltexte in Eingabefeldern (je App in app-config.js unter platzhalter überschreibbar)
 APP.platzhalter = Object.assign({
@@ -900,6 +900,16 @@ async function seiteVeranstaltungen(bearbeiteId) {
 }
 
 // ------------------------------------------------------------------ PRAE erstellen
+// IBAN: ohne Leerzeichen speichern, in Vierergruppen anzeigen, Prüfsumme nach ISO 13616 (mod 97)
+const ibanNorm = (t) => String(t || '').replace(/[\s-]+/g, '').toUpperCase() || null;
+const ibanText = (t) => (ibanNorm(t) || '').replace(/(.{4})(?=.)/g, '$1 ');
+function ibanGueltig(iban) {
+  if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(iban) || (iban.startsWith('AT') && iban.length !== 20)) return false;
+  const z = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  let r = 0;
+  for (const ch of z) r = (r * 10 + Number(ch)) % 97;
+  return r === 1;
+}
 let praeLink = null;
 function praeLinkEntfernen() {
   if (!praeLink) return;
@@ -959,7 +969,7 @@ async function vorlageLaden(datei) {
 async function praePdfBauen(daten, jahr, monat) {
   await pdfLibLaden();
   const vorlage = await vorlageLaden('prae-vorlage.pdf');
-  const pdf = await PraePdf.erstellePraePdf(PDFLib, vorlage, { jahr, monat, tage: daten.tage, profil: { ...daten.prof, iban: null, bic: null, verein: VEREIN } });
+  const pdf = await PraePdf.erstellePraePdf(PDFLib, vorlage, { jahr, monat, tage: daten.tage, profil: { ...daten.prof, iban: daten.prof.zahlungsart === 'bar' ? null : ibanText(daten.prof.iban), bic: daten.prof.zahlungsart === 'bar' ? null : daten.prof.bic, verein: VEREIN } });
   if (!String(daten.prof.name || '').trim() && daten.person.username) pdf.dateiname = pdf.dateiname.replace('Trainer_in', daten.person.username.replace(/[^\p{L}\p{N}]+/gu, '_'));
   return pdf;
 }
@@ -1004,7 +1014,7 @@ async function seitePrae() {
         <li><b>Trainings:</b> Gezählt werden alle Trainings im gewählten Monat, bei denen du eingeteilt warst, jeweils mit dem Betrag deiner Trainerklasse. Abgesagte Trainings zählen nicht.</li>
         <li><b>Veranstaltungen:</b> Dazu kommen alle Veranstaltungen im gewählten Monat, bei denen du angemeldet warst.</li>
         <li><b>Deine Angaben:</b> Name, Adresse, Sozialversicherungsnummer und die übrigen Angaben kommen aus deinem <a href="#profil">Profil</a>.
-          Was dort fehlt, bleibt im PDF leer. Du kannst es direkt im PDF ausfüllen (hellblaue Felder). IBAN und BIC trägst du immer im PDF ein.</li>
+          Was dort fehlt, bleibt im PDF leer. Du kannst es direkt im PDF ausfüllen (hellblaue Felder). IBAN und BIC kommen nur ins PDF, wenn nicht „Bar“ als Zahlungsmodalität gewählt ist.</li>
         <li><b>Verein:</b> Als Verein ist „${esc(VEREIN)}“ eingetragen.</li>
         <li><b>Unterschrift:</b> Das Formular musst du noch selbst unterschreiben.</li>
       </ul></div>
@@ -1156,6 +1166,11 @@ async function seiteProfil() {
       <div>${radio('einfachbezug', [['ja', 'Ja (Einfachbezug)'], ['nein', 'Nein (Mehrfachbezug)'], ['', 'keine Angabe']])}</div>
       <label>Zahlungsmodalität</label>
       <div>${radio('zahlungsart', [['ueberweisung', 'Überweisung'], ['bar', 'Bar'], ['', 'keine Angabe']])}</div>
+      <div class="raster">
+        <div><label for="p_iban">IBAN (für die Überweisung)</label><input id="p_iban" value="${esc(ibanText(p.iban))}" placeholder="AT.. .... .... .... ...." autocomplete="off" spellcheck="false" inputmode="text"></div>
+        <div><label for="p_bic">BIC (nur außerhalb des EWR nötig)</label><input id="p_bic" value="${esc(p.bic || '')}" placeholder="freiwillig" autocomplete="off" spellcheck="false"></div>
+      </div>
+      <p class="klein">IBAN und BIC sehen nur du und die Abrechnung. Sie kommen nur ins PRAE-PDF, wenn nicht „Bar“ gewählt ist.</p>
       <p><button type="submit">Angaben speichern</button></p></form></div></div>`;
 
   $('#fKlasse').onsubmit = async (e) => {
@@ -1216,8 +1231,11 @@ async function seiteProfil() {
       svnr_ausland: wert('svnr_ausland'), adresse: wert('adresse'), verwendungszweck: wert('verwendungszweck'),
       taetigkeiten: $$('input[name=taet]:checked').map((x) => x.value),
       nebenberuf: r('nebenberuf'), einfachbezug: r('einfachbezug'), zahlungsart: r('zahlungsart'),
+      iban: ibanNorm($('#p_iban').value), bic: $('#p_bic').value.replace(/\s+/g, '').toUpperCase() || null,
       updated_at: new Date().toISOString(),
     };
+    if (d.iban && !ibanGueltig(d.iban)) return toast('Die IBAN stimmt nicht (Tippfehler?). Bitte noch einmal prüfen.', 5000);
+    if (d.bic && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(d.bic)) return toast('Der BIC hat 8 oder 11 Zeichen, z. B. BKAUATWW. Oder leer lassen.', 5000);
     try { await q(sb.from('prae_profile').upsert(d)); toast('Gespeichert'); } catch (err) { fehler(err); }
   };
 }

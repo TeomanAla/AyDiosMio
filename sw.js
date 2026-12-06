@@ -21,4 +21,4 @@ self.addEventListener('fetch', (e) => {
     return r;
   }).catch(() => caches.match(e.request)));
 });
-// Gemeinsamer Code: 2db02dafa068
+// Gemeinsamer Code: a41022bafafe
